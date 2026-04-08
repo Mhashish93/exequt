@@ -1,5 +1,7 @@
 package com.exequt.domain.model;
 
+import com.exequt.domain.statemachine.OrderEvent;
+import com.exequt.domain.statemachine.OrderStateMachine;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -47,20 +49,42 @@ public class Order {
         this.updatedAt = this.createdAt;
     }
 
+    // --- Rich domain behaviour: the entity owns its own lifecycle ---
+
+    public void startPayment(OrderStateMachine sm) {
+        applyEvent(sm, OrderEvent.PAYMENT_STARTED);
+    }
+
+    public void confirmPayment(OrderStateMachine sm) {
+        applyEvent(sm, OrderEvent.PAYMENT_CONFIRMED);
+    }
+
+    public void failPayment(OrderStateMachine sm) {
+        applyEvent(sm, OrderEvent.PAYMENT_FAILED);
+    }
+
+    public void cancel(OrderStateMachine sm) {
+        applyEvent(sm, OrderEvent.CANCEL);
+    }
+
+    private void applyEvent(OrderStateMachine sm, OrderEvent event) {
+        OrderStatus next = sm.resolve(this.status, event);
+        this.status = next;
+        this.updatedAt = Instant.now();
+    }
+
+    // --- Collection management ---
+
     public void addLineItem(String productId, int quantity, BigDecimal unitPrice) {
         lineItems.add(new OrderLine(this, productId, quantity, unitPrice));
     }
+
+    // --- Accessors ---
 
     public UUID getId() { return id; }
     public UUID getCartId() { return cartId; }
     public List<OrderLine> getLineItems() { return Collections.unmodifiableList(lineItems); }
     public OrderStatus getStatus() { return status; }
-
-    public void setStatus(OrderStatus status) {
-        this.status = status;
-        this.updatedAt = Instant.now();
-    }
-
     public Long getVersion() { return version; }
     public BigDecimal getTotalAmount() { return totalAmount; }
     public Instant getCreatedAt() { return createdAt; }

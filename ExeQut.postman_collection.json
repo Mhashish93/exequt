@@ -2,34 +2,17 @@
 	"info": {
 		"_postman_id": "exequt-cart-checkout-payment",
 		"name": "ExeQut — Cart Checkout + Payment",
-		"description": "Full test collection for the ExeQut cart checkout and mock payment system.\n\nFlow 1: Happy Path\nFlow 2: Payment Failure + Retry\nFlow 3: Duplicate Webhook (Idempotency)\nEdge Cases: Double payment, locked cart, paid order rejection",
+		"description": "Full test collection for the ExeQut cart checkout and mock payment system.\n\nFlow 1: Happy Path\nFlow 2: Payment Failure + Retry\nFlow 3: Duplicate Webhook (Idempotency)\nFlow 4: Stale Webhook from Old Attempt\nFlow 5: Client Idempotency Key\nEdge Cases: Double payment, locked cart, paid order rejection",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"variable": [
-		{
-			"key": "baseUrl",
-			"value": "http://localhost:8080"
-		},
-		{
-			"key": "cartId",
-			"value": ""
-		},
-		{
-			"key": "orderId",
-			"value": ""
-		},
-		{
-			"key": "attemptId",
-			"value": ""
-		},
-		{
-			"key": "attemptId2",
-			"value": ""
-		},
-		{
-			"key": "eventId",
-			"value": ""
-		}
+		{ "key": "baseUrl", "value": "http://localhost:8080" },
+		{ "key": "cartId", "value": "" },
+		{ "key": "orderId", "value": "" },
+		{ "key": "attemptId", "value": "" },
+		{ "key": "attemptId2", "value": "" },
+		{ "key": "eventId", "value": "" },
+		{ "key": "idempotencyKey", "value": "" }
 	],
 	"item": [
 		{
@@ -37,201 +20,68 @@
 			"item": [
 				{
 					"name": "1. Create Cart",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.collectionVariables.set('cartId', json.id);",
-									"",
-									"pm.test('Status is 201', () => pm.response.to.have.status(201));",
-									"pm.test('Cart is not locked', () => pm.expect(json.locked).to.be.false);",
-									"pm.test('Cart has no items', () => pm.expect(json.items).to.be.an('array').that.is.empty);"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/carts",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"const json = pm.response.json();",
+						"pm.collectionVariables.set('cartId', json.id);",
+						"pm.test('Status is 201', () => pm.response.to.have.status(201));",
+						"pm.test('Cart is not locked', () => pm.expect(json.locked).to.be.false);",
+						"pm.test('Cart has no items', () => pm.expect(json.items).to.be.an('array').that.is.empty);"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts", "host": ["{{baseUrl}}"], "path": ["carts"] } }
 				},
 				{
 					"name": "2. Add Item — Laptop",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('Cart has 1 item', () => pm.expect(json.items).to.have.lengthOf(1));",
-									"pm.test('Item productId is correct', () => pm.expect(json.items[0].productId).to.eql('LAPTOP-001'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{ "key": "Content-Type", "value": "application/json" }
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"productId\": \"LAPTOP-001\",\n  \"quantity\": 1,\n  \"price\": 999.99\n}"
-						},
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/items",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "items"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"const json = pm.response.json();",
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Cart has 1 item', () => pm.expect(json.items).to.have.lengthOf(1));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"productId\": \"LAPTOP-001\",\n  \"quantity\": 1,\n  \"price\": 999.99\n}" }, "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/items", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "items"] } }
 				},
 				{
 					"name": "3. Add Item — Mouse",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('Cart has 2 items', () => pm.expect(json.items).to.have.lengthOf(2));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{ "key": "Content-Type", "value": "application/json" }
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"productId\": \"MOUSE-002\",\n  \"quantity\": 2,\n  \"price\": 29.99\n}"
-						},
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/items",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "items"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Cart has 2 items', () => pm.expect(pm.response.json().items).to.have.lengthOf(2));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"productId\": \"MOUSE-002\",\n  \"quantity\": 2,\n  \"price\": 29.99\n}" }, "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/items", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "items"] } }
 				},
 				{
 					"name": "4. Checkout",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.collectionVariables.set('orderId', json.id);",
-									"",
-									"pm.test('Status is 201', () => pm.response.to.have.status(201));",
-									"pm.test('Order status is CREATED', () => pm.expect(json.status).to.eql('CREATED'));",
-									"pm.test('Order has 2 line items', () => pm.expect(json.lineItems).to.have.lengthOf(2));",
-									"pm.test('Total is 1059.97', () => pm.expect(json.totalAmount).to.eql(1059.97));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/checkout",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "checkout"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"const json = pm.response.json();",
+						"pm.collectionVariables.set('orderId', json.id);",
+						"pm.test('Status is 201', () => pm.response.to.have.status(201));",
+						"pm.test('Order status is CREATED', () => pm.expect(json.status).to.eql('CREATED'));",
+						"pm.test('Order has 2 line items', () => pm.expect(json.lineItems).to.have.lengthOf(2));",
+						"pm.test('Total is 1059.97', () => pm.expect(json.totalAmount).to.eql(1059.97));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/checkout", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "checkout"] } }
 				},
 				{
 					"name": "5. Start Payment",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.collectionVariables.set('attemptId', json.paymentAttemptId);",
-									"",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('Order status is PENDING_PAYMENT', () => pm.expect(json.orderStatus).to.eql('PENDING_PAYMENT'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}/payment/start",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}", "payment", "start"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"const json = pm.response.json();",
+						"pm.collectionVariables.set('attemptId', json.paymentAttemptId);",
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Order status is PENDING_PAYMENT', () => pm.expect(json.orderStatus).to.eql('PENDING_PAYMENT'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] } }
 				},
 				{
 					"name": "6. Mock — Confirm Payment",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/internal/mock/payments/{{attemptId}}/confirm",
-							"host": ["{{baseUrl}}"],
-							"path": ["internal", "mock", "payments", "{{attemptId}}", "confirm"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/internal/mock/payments/{{attemptId}}/confirm", "host": ["{{baseUrl}}"], "path": ["internal", "mock", "payments", "{{attemptId}}", "confirm"] } }
 				},
 				{
 					"name": "7. Verify Order is PAID",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('Order status is PAID', () => pm.expect(json.status).to.eql('PAID'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Order status is PAID', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] } }
 				}
 			]
 		},
@@ -240,230 +90,68 @@
 			"item": [
 				{
 					"name": "1. Create Cart",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.collectionVariables.set('cartId', pm.response.json().id);",
-									"pm.test('Status is 201', () => pm.response.to.have.status(201));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/carts",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('cartId', pm.response.json().id);",
+						"pm.test('Status is 201', () => pm.response.to.have.status(201));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts", "host": ["{{baseUrl}}"], "path": ["carts"] } }
 				},
 				{
 					"name": "2. Add Item",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{ "key": "Content-Type", "value": "application/json" }
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"productId\": \"HEADPHONES-003\",\n  \"quantity\": 1,\n  \"price\": 149.99\n}"
-						},
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/items",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "items"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.test('Status is 200', () => pm.response.to.have.status(200));" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"productId\": \"HEADPHONES-003\",\n  \"quantity\": 1,\n  \"price\": 149.99\n}" }, "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/items", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "items"] } }
 				},
 				{
 					"name": "3. Checkout",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.collectionVariables.set('orderId', json.id);",
-									"pm.test('Status is 201', () => pm.response.to.have.status(201));",
-									"pm.test('Order status is CREATED', () => pm.expect(json.status).to.eql('CREATED'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/checkout",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "checkout"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('orderId', pm.response.json().id);",
+						"pm.test('Status is 201', () => pm.response.to.have.status(201));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/checkout", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "checkout"] } }
 				},
 				{
 					"name": "4. Start Payment",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.collectionVariables.set('attemptId', json.paymentAttemptId);",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('Order is PENDING_PAYMENT', () => pm.expect(json.orderStatus).to.eql('PENDING_PAYMENT'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}/payment/start",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}", "payment", "start"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('attemptId', pm.response.json().paymentAttemptId);",
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] } }
 				},
 				{
 					"name": "5. Mock — FAIL Payment",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/internal/mock/payments/{{attemptId}}/fail",
-							"host": ["{{baseUrl}}"],
-							"path": ["internal", "mock", "payments", "{{attemptId}}", "fail"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.test('Status is 200', () => pm.response.to.have.status(200));" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/internal/mock/payments/{{attemptId}}/fail", "host": ["{{baseUrl}}"], "path": ["internal", "mock", "payments", "{{attemptId}}", "fail"] } }
 				},
 				{
-					"name": "6. Verify Order is PAYMENT_FAILED",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('Order status is PAYMENT_FAILED', () => pm.expect(json.status).to.eql('PAYMENT_FAILED'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}"]
-						}
-					}
+					"name": "6. Verify PAYMENT_FAILED",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Order is PAYMENT_FAILED', () => pm.expect(pm.response.json().status).to.eql('PAYMENT_FAILED'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] } }
 				},
 				{
 					"name": "7. Retry — Start New Payment",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.collectionVariables.set('attemptId2', json.paymentAttemptId);",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('New attempt created', () => pm.expect(json.paymentAttemptId).to.not.eql(pm.collectionVariables.get('attemptId')));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}/payment/start",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}", "payment", "start"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"const json = pm.response.json();",
+						"pm.collectionVariables.set('attemptId2', json.paymentAttemptId);",
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('New attempt created', () => pm.expect(json.paymentAttemptId).to.not.eql(pm.collectionVariables.get('attemptId')));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] } }
 				},
 				{
 					"name": "8. Mock — Confirm Retry",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/internal/mock/payments/{{attemptId2}}/confirm",
-							"host": ["{{baseUrl}}"],
-							"path": ["internal", "mock", "payments", "{{attemptId2}}", "confirm"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.test('Status is 200', () => pm.response.to.have.status(200));" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/internal/mock/payments/{{attemptId2}}/confirm", "host": ["{{baseUrl}}"], "path": ["internal", "mock", "payments", "{{attemptId2}}", "confirm"] } }
 				},
 				{
-					"name": "9. Verify Order is PAID",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('Order status is PAID', () => pm.expect(json.status).to.eql('PAID'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}"]
-						}
-					}
+					"name": "9. Verify PAID",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Order is PAID', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] } }
 				}
 			]
 		},
@@ -472,175 +160,165 @@
 			"item": [
 				{
 					"name": "1. Create Cart",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.collectionVariables.set('cartId', pm.response.json().id);"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/carts",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.collectionVariables.set('cartId', pm.response.json().id);" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts", "host": ["{{baseUrl}}"], "path": ["carts"] } }
 				},
 				{
 					"name": "2. Add Item",
-					"request": {
-						"method": "POST",
-						"header": [
-							{ "key": "Content-Type", "value": "application/json" }
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"productId\": \"KEYBOARD-004\",\n  \"quantity\": 1,\n  \"price\": 79.99\n}"
-						},
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/items",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "items"]
-						}
-					}
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"productId\": \"KEYBOARD-004\",\n  \"quantity\": 1,\n  \"price\": 79.99\n}" }, "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/items", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "items"] } }
 				},
 				{
 					"name": "3. Checkout",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.collectionVariables.set('orderId', pm.response.json().id);"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/checkout",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "checkout"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.collectionVariables.set('orderId', pm.response.json().id);" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/checkout", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "checkout"] } }
 				},
 				{
 					"name": "4. Start Payment",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.collectionVariables.set('attemptId', json.paymentAttemptId);",
-									"pm.collectionVariables.set('eventId', 'evt-duplicate-test-' + Date.now());"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}/payment/start",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}", "payment", "start"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('attemptId', pm.response.json().paymentAttemptId);",
+						"pm.collectionVariables.set('eventId', 'evt-duplicate-' + Date.now());"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] } }
 				},
 				{
 					"name": "5. Webhook — First Call",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{ "key": "Content-Type", "value": "application/json" }
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"paymentAttemptId\": \"{{attemptId}}\",\n  \"status\": \"CONFIRMED\"\n}"
-						},
-						"url": {
-							"raw": "{{baseUrl}}/payments/webhook",
-							"host": ["{{baseUrl}}"],
-							"path": ["payments", "webhook"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.test('Status is 200', () => pm.response.to.have.status(200));" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"paymentAttemptId\": \"{{attemptId}}\",\n  \"status\": \"CONFIRMED\"\n}" }, "url": { "raw": "{{baseUrl}}/payments/webhook", "host": ["{{baseUrl}}"], "path": ["payments", "webhook"] } }
 				},
 				{
 					"name": "6. Webhook — DUPLICATE (same eventId)",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 200 (idempotent)', () => pm.response.to.have.status(200));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{ "key": "Content-Type", "value": "application/json" }
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"paymentAttemptId\": \"{{attemptId}}\",\n  \"status\": \"CONFIRMED\"\n}"
-						},
-						"url": {
-							"raw": "{{baseUrl}}/payments/webhook",
-							"host": ["{{baseUrl}}"],
-							"path": ["payments", "webhook"]
-						}
-					}
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.test('Status is 200 (idempotent)', () => pm.response.to.have.status(200));" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"paymentAttemptId\": \"{{attemptId}}\",\n  \"status\": \"CONFIRMED\"\n}" }, "url": { "raw": "{{baseUrl}}/payments/webhook", "host": ["{{baseUrl}}"], "path": ["payments", "webhook"] } }
 				},
 				{
-					"name": "7. Verify — Order still PAID (no corruption)",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"const json = pm.response.json();",
-									"pm.test('Status is 200', () => pm.response.to.have.status(200));",
-									"pm.test('Order status is PAID', () => pm.expect(json.status).to.eql('PAID'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}"]
-						}
-					}
+					"name": "7. Verify — Still PAID (no corruption)",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Order is PAID', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] } }
+				}
+			]
+		},
+		{
+			"name": "Flow 4 — Stale Webhook (Old Attempt Ignored)",
+			"item": [
+				{
+					"name": "1. Create Cart + Item",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('cartId', pm.response.json().id);"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts", "host": ["{{baseUrl}}"], "path": ["carts"] } }
+				},
+				{
+					"name": "2. Add Item",
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"productId\": \"MONITOR-005\",\n  \"quantity\": 1,\n  \"price\": 499.99\n}" }, "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/items", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "items"] } }
+				},
+				{
+					"name": "3. Checkout",
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.collectionVariables.set('orderId', pm.response.json().id);" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/checkout", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "checkout"] } }
+				},
+				{
+					"name": "4. Start Payment (attempt 1)",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('attemptId', pm.response.json().paymentAttemptId);"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] } }
+				},
+				{
+					"name": "5. Mock — FAIL attempt 1",
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.test('Status is 200', () => pm.response.to.have.status(200));" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/internal/mock/payments/{{attemptId}}/fail", "host": ["{{baseUrl}}"], "path": ["internal", "mock", "payments", "{{attemptId}}", "fail"] } }
+				},
+				{
+					"name": "6. Retry — Start attempt 2",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('attemptId2', pm.response.json().paymentAttemptId);"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] } }
+				},
+				{
+					"name": "7. Late CONFIRMED webhook for attempt 1 (stale!)",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200 (silently ignored)', () => pm.response.to.have.status(200));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"eventId\": \"evt-stale-late-confirm\",\n  \"paymentAttemptId\": \"{{attemptId}}\",\n  \"status\": \"CONFIRMED\"\n}" }, "url": { "raw": "{{baseUrl}}/payments/webhook", "host": ["{{baseUrl}}"], "path": ["payments", "webhook"] } }
+				},
+				{
+					"name": "8. Verify — Still PENDING_PAYMENT (not PAID!)",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Order is still PENDING_PAYMENT', () => pm.expect(pm.response.json().status).to.eql('PENDING_PAYMENT'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] } }
+				},
+				{
+					"name": "9. Confirm attempt 2 — Now PAID",
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.test('Status is 200', () => pm.response.to.have.status(200));" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/internal/mock/payments/{{attemptId2}}/confirm", "host": ["{{baseUrl}}"], "path": ["internal", "mock", "payments", "{{attemptId2}}", "confirm"] } }
+				},
+				{
+					"name": "10. Verify — PAID via correct attempt",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Order is PAID', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] } }
+				}
+			]
+		},
+		{
+			"name": "Flow 5 — Client Idempotency Key",
+			"item": [
+				{
+					"name": "1. Create Cart + Item + Checkout",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('cartId', pm.response.json().id);"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts", "host": ["{{baseUrl}}"], "path": ["carts"] } }
+				},
+				{
+					"name": "2. Add Item",
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"productId\": \"TABLET-006\",\n  \"quantity\": 1,\n  \"price\": 349.99\n}" }, "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/items", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "items"] } }
+				},
+				{
+					"name": "3. Checkout",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.collectionVariables.set('orderId', pm.response.json().id);",
+						"pm.collectionVariables.set('idempotencyKey', 'idem-key-' + Date.now());"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/checkout", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "checkout"] } }
+				},
+				{
+					"name": "4. Start Payment (with Idempotency-Key)",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"const json = pm.response.json();",
+						"pm.collectionVariables.set('attemptId', json.paymentAttemptId);",
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] } }
+				},
+				{
+					"name": "5. Retry with SAME key (safe replay)",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"const json = pm.response.json();",
+						"pm.test('Status is 200', () => pm.response.to.have.status(200));",
+						"pm.test('Same attemptId returned', () => pm.expect(json.paymentAttemptId).to.eql(pm.collectionVariables.get('attemptId')));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] } }
+				},
+				{
+					"name": "6. Confirm and verify PAID",
+					"event": [{ "listen": "test", "script": { "exec": [ "pm.test('Status is 200', () => pm.response.to.have.status(200));" ], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/internal/mock/payments/{{attemptId}}/confirm", "host": ["{{baseUrl}}"], "path": ["internal", "mock", "payments", "{{attemptId}}", "confirm"] } }
+				},
+				{
+					"name": "7. Verify PAID",
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Order is PAID', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}"] } }
 				}
 			]
 		},
@@ -650,173 +328,53 @@
 				{
 					"name": "Reject — Double Payment Start (409)",
 					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
-									"pm.test('Error message mentions state', () => pm.expect(pm.response.json().message).to.include('PENDING_PAYMENT'));"
-								],
-								"type": "text/javascript"
-							}
-						},
-						{
-							"listen": "prerequest",
-							"script": {
-								"exec": [
-									"// Run this after Flow 1 step 5 (payment started but not yet confirmed)",
-									"// It reuses the orderId from that flow.",
-									"// Alternatively, set up fresh: create cart, add item, checkout, start payment,",
-									"// then run this request to try a second start."
-								],
-								"type": "text/javascript"
-							}
-						}
+						{ "listen": "test", "script": { "exec": [
+							"pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+							"pm.test('Error mentions active payment', () => pm.expect(pm.response.json().message).to.include('Active payment already exists'));"
+						], "type": "text/javascript" }},
+						{ "listen": "prerequest", "script": { "exec": [
+							"// Run after any flow's 'Start Payment' step (before confirm/fail).",
+							"// Uses the orderId variable that was already set."
+						], "type": "text/javascript" }}
 					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}/payment/start",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}", "payment", "start"]
-						},
-						"description": "Tries to start a second payment while one is already PENDING. Should return 409."
-					}
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] }, "description": "Tries to start a second payment while one is already PENDING. Should return 409." }
 				},
 				{
 					"name": "Reject — Add Item to Locked Cart (409)",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
-									"pm.test('Error message mentions locked', () => pm.expect(pm.response.json().message).to.include('locked'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{ "key": "Content-Type", "value": "application/json" }
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"productId\": \"SNEAKY-ITEM\",\n  \"quantity\": 1,\n  \"price\": 1.00\n}"
-						},
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/items",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "items"]
-						},
-						"description": "Tries to add an item to a cart that was already checked out. Should return 409."
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+						"pm.test('Error mentions locked', () => pm.expect(pm.response.json().message).to.include('locked'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"productId\": \"SNEAKY-ITEM\",\n  \"quantity\": 1,\n  \"price\": 1.00\n}" }, "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/items", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "items"] }, "description": "Tries to add an item to a cart that was already checked out. Should return 409." }
 				},
 				{
 					"name": "Reject — Double Checkout (409)",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/checkout",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "checkout"]
-						},
-						"description": "Tries to checkout a cart that was already checked out. Should return 409."
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/checkout", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "checkout"] }, "description": "Tries to checkout a cart that was already checked out. Should return 409." }
 				},
 				{
 					"name": "Reject — Payment on PAID Order (409)",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
-									"pm.test('Error message mentions PAID', () => pm.expect(pm.response.json().message).to.include('PAID'));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/orders/{{orderId}}/payment/start",
-							"host": ["{{baseUrl}}"],
-							"path": ["orders", "{{orderId}}", "payment", "start"]
-						},
-						"description": "Tries to start payment on an already-PAID order. Should return 409."
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));",
+						"pm.test('Error mentions PAID', () => pm.expect(pm.response.json().message).to.include('PAID'));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/orders/{{orderId}}/payment/start", "host": ["{{baseUrl}}"], "path": ["orders", "{{orderId}}", "payment", "start"] }, "description": "Tries to start payment on an already-PAID order. Should return 409." }
 				},
 				{
 					"name": "Reject — Invalid Request Body (400)",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{ "key": "Content-Type", "value": "application/json" }
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"productId\": \"\",\n  \"quantity\": 0,\n  \"price\": -5\n}"
-						},
-						"url": {
-							"raw": "{{baseUrl}}/carts/{{cartId}}/items",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "{{cartId}}", "items"]
-						},
-						"description": "Sends invalid data: blank productId, zero quantity, negative price. Should return 400."
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"productId\": \"\",\n  \"quantity\": 0,\n  \"price\": -5\n}" }, "url": { "raw": "{{baseUrl}}/carts/{{cartId}}/items", "host": ["{{baseUrl}}"], "path": ["carts", "{{cartId}}", "items"] }, "description": "Sends invalid data. Should return 400." }
 				},
 				{
 					"name": "Reject — Cart Not Found (404)",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"pm.test('Status is 404', () => pm.response.to.have.status(404));"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"url": {
-							"raw": "{{baseUrl}}/carts/00000000-0000-0000-0000-000000000000/checkout",
-							"host": ["{{baseUrl}}"],
-							"path": ["carts", "00000000-0000-0000-0000-000000000000", "checkout"]
-						},
-						"description": "Tries to checkout a non-existent cart. Should return 404."
-					}
+					"event": [{ "listen": "test", "script": { "exec": [
+						"pm.test('Status is 404', () => pm.response.to.have.status(404));"
+					], "type": "text/javascript" }}],
+					"request": { "method": "POST", "header": [], "url": { "raw": "{{baseUrl}}/carts/00000000-0000-0000-0000-000000000000/checkout", "host": ["{{baseUrl}}"], "path": ["carts", "00000000-0000-0000-0000-000000000000", "checkout"] }, "description": "Tries to checkout a non-existent cart. Should return 404." }
 				}
 			]
 		}

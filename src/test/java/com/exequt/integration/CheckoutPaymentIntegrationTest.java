@@ -79,6 +79,56 @@ class CheckoutPaymentIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PAID"));
     }
 
+    // --- Stale webhook from old attempt must NOT change order state ---
+
+    @Test
+    void staleWebhook_fromOldAttempt_shouldBeIgnored() throws Exception {
+        String cartId = createCartWithItem();
+        String orderId = checkout(cartId);
+
+        // Attempt 1 — provider reports FAILED
+        String attempt1 = startPayment(orderId);
+        sendWebhook(UUID.randomUUID().toString(), attempt1, "FAILED");
+
+        mockMvc.perform(get("/orders/{orderId}", orderId))
+                .andExpect(jsonPath("$.status").value("PAYMENT_FAILED"));
+
+        // Attempt 2 — new payment in flight
+        String attempt2 = startPayment(orderId);
+
+        mockMvc.perform(get("/orders/{orderId}", orderId))
+                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+
+        // Late CONFIRMED webhook from attempt 1 arrives — must be ignored
+        sendWebhook(UUID.randomUUID().toString(), attempt1, "CONFIRMED");
+
+        // Order must still be PENDING_PAYMENT, not PAID
+        mockMvc.perform(get("/orders/{orderId}", orderId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"));
+
+        // Attempt 2 confirms — now order becomes PAID
+        sendWebhook(UUID.randomUUID().toString(), attempt2, "CONFIRMED");
+
+        mockMvc.perform(get("/orders/{orderId}", orderId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PAID"));
+    }
+
+    // --- Client idempotency key: same key returns same attempt ---
+
+    @Test
+    void startPayment_withSameIdempotencyKey_returnsSameAttempt() throws Exception {
+        String cartId = createCartWithItem();
+        String orderId = checkout(cartId);
+        String key = UUID.randomUUID().toString();
+
+        String attempt1 = startPaymentWithKey(orderId, key);
+        String attempt2 = startPaymentWithKey(orderId, key);
+
+        assertEquals(attempt1, attempt2, "same idempotency key must return the same attempt");
+    }
+
     // --- Edge case: cannot start payment on already-PENDING order ---
 
     @Test
@@ -147,6 +197,14 @@ class CheckoutPaymentIntegrationTest {
         return field(result, "paymentAttemptId");
     }
 
+    private String startPaymentWithKey(String orderId, String idempotencyKey) throws Exception {
+        MvcResult result = mockMvc.perform(post("/orders/{orderId}/payment/start", orderId)
+                        .header("Idempotency-Key", idempotencyKey))
+                .andExpect(status().isOk())
+                .andReturn();
+        return field(result, "paymentAttemptId");
+    }
+
     private void sendWebhook(String eventId, String attemptId, String status) throws Exception {
         mockMvc.perform(post("/payments/webhook")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -159,5 +217,9 @@ class CheckoutPaymentIntegrationTest {
     private String field(MvcResult result, String name) throws Exception {
         JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
         return json.get(name).asText();
+    }
+
+    private static void assertEquals(String expected, String actual, String message) {
+        org.junit.jupiter.api.Assertions.assertEquals(expected, actual, message);
     }
 }

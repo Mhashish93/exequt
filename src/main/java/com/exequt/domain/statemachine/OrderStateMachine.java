@@ -1,17 +1,17 @@
 package com.exequt.domain.statemachine;
 
 import com.exequt.domain.exception.IllegalStateTransitionException;
-import com.exequt.domain.model.Order;
 import com.exequt.domain.model.OrderStatus;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
 /**
- * Centralised, table-driven state machine for Order lifecycle.
- * Every state change in the system — whether from a REST call or a webhook —
- * goes through this single class, guaranteeing that only valid transitions
- * are ever applied.
+ * Centralised, table-driven transition table for Order lifecycle.
+ * <p>
+ * This class is a pure lookup: given a current state and an event it returns the
+ * target state or throws. It never mutates an entity directly — that responsibility
+ * belongs to {@code Order} itself (Rich Domain Model).
  */
 @Component
 public class OrderStateMachine {
@@ -31,12 +31,6 @@ public class OrderStateMachine {
             )
             // PAID and CANCELLED are terminal — no outgoing transitions
     );
-
-    public OrderStatus transition(Order order, OrderEvent event) {
-        OrderStatus next = resolve(order.getStatus(), event);
-        order.setStatus(next);
-        return next;
-    }
 
     public OrderStatus resolve(OrderStatus from, OrderEvent event) {
         Map<OrderEvent, OrderStatus> allowed = TRANSITIONS.get(from);

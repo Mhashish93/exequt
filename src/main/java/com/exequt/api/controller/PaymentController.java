@@ -23,8 +23,10 @@ public class PaymentController {
     }
 
     @PostMapping("/orders/{orderId}/payment/start")
-    public ResponseEntity<PaymentStartResponse> startPayment(@PathVariable UUID orderId) {
-        PaymentAttempt attempt = paymentService.startPayment(orderId);
+    public ResponseEntity<PaymentStartResponse> startPayment(
+            @PathVariable UUID orderId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        PaymentAttempt attempt = paymentService.startPayment(orderId, idempotencyKey);
         return ResponseEntity.ok(new PaymentStartResponse(
                 attempt.getId(),
                 attempt.getOrderId(),
